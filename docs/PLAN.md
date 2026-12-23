@@ -94,7 +94,7 @@ Dependabot/Renovate for Cargo, uv, GitHub Actions and base images.
 | Preprocessing | `polars` (Py) / `pyarrow` | 1.44.2 / 25.0.1 | fast out-of-core trace normalization (Arrow IPC intermediate) |
 | RL API | `gymnasium` / `pettingzoo` | 1.3.0 / 1.27.0 | single- and multi-agent envs |
 | Example training | `stable-baselines3` / `sb3-contrib` / `torch` | 2.9.0 / 2.9.0 / 2.14.0 | PPO/RecurrentPPO example only (optional extra) |
-| Analysis | `numpy` 2.5.3, `scipy` 1.18.1, `matplotlib` 3.11.2 | | bootstrap CI, Wilcoxon, plots |
+| Analysis | `numpy` 2.5.3, `scipy` 1.18.1 | | bootstrap CI, Wilcoxon |
 | Borg 2019 access | `google-cloud-bigquery` | 3.45.2 | optional extra |
 | Py quality | `pytest` 9.1.1, `hypothesis` 6.168.3, `ruff` 0.16.9, `mypy` 2.3.1 | | TDD + lint + types |
 
