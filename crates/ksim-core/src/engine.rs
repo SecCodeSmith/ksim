@@ -582,6 +582,7 @@ impl Simulation {
                 requests: spec.requests,
                 limits: spec.limits,
                 signals: signals[index],
+                offered_rps: 0.0,
             }
         }));
     }

@@ -20,6 +20,8 @@ pub struct ServiceObservation {
     pub requests: Resources,
     pub limits: Resources,
     pub signals: ServiceSignals,
+    /// Demand in requests per second before rejections and timeouts, lagged like `signals`.
+    pub offered_rps: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
