@@ -74,6 +74,7 @@ fn decode_delta_semantics() {
     let obs = Observation {
         now: SimTime::from_secs(0),
         services: vec![ServiceObservation {
+            offered_rps: 0.0,
             desired: 10,
             ready: 10,
             pending: 0,
@@ -114,6 +115,7 @@ fn decode_clamping_to_min() {
     let obs = Observation {
         now: SimTime::from_secs(0),
         services: vec![ServiceObservation {
+            offered_rps: 0.0,
             desired: 5,
             ready: 5,
             pending: 0,
@@ -153,6 +155,7 @@ fn decode_clamping_to_max() {
     let obs = Observation {
         now: SimTime::from_secs(0),
         services: vec![ServiceObservation {
+            offered_rps: 0.0,
             desired: 18,
             ready: 18,
             pending: 0,
@@ -194,6 +197,7 @@ fn decode_padding_slots_ignored() {
         now: SimTime::from_secs(0),
         services: vec![
             ServiceObservation {
+                offered_rps: 0.0,
                 desired: 5,
                 ready: 5,
                 pending: 0,
@@ -210,6 +214,7 @@ fn decode_padding_slots_ignored() {
                 signals: ServiceSignals::default(),
             },
             ServiceObservation {
+                offered_rps: 0.0,
                 desired: 3,
                 ready: 3,
                 pending: 0,
