@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from ksim.datasets import alibaba2018
+from ksim.datasets import alibaba2018, context
 from ksim.datasets.__main__ import main
 from ksim.datasets.ksimtrace import ServiceSeries, read, write
 from ksim.datasets.normalize import SPLITS, to_series, top_services
@@ -25,9 +25,6 @@ SYNTHETIC_SCENARIO = Path(__file__).resolve().parents[2] / "scenarios" / "synthe
 
 
 def _context(scenario: str | Path) -> tuple[list[str], np.ndarray]:
-    # Imported at call time so each test fails on its own until `context` exists.
-    from ksim.datasets import context  # noqa: PLC0415
-
     return context(scenario)
 
 

@@ -219,3 +219,25 @@ class TestHolmCli:
             analysis_cli.main([str(tmp_path), "--baseline", "k8s", "--correction", "bonferroni"])
         assert excinfo.value.code == 2
         assert "invalid choice: 'bonferroni'" in capsys.readouterr().err
+
+
+def test_only_the_cell_with_adjusted_p_below_the_level_is_starred():
+    """Raw p-values 0.01, 0.04 and 0.03 star three cells; after Holm only the first keeps it."""
+    interval = stats.Interval(mean=2.0, low=2.0, high=2.0)
+
+    def row(policy: str, p_values: list[float]) -> leaderboard.PolicyRow:
+        metrics = {
+            name: leaderboard.MetricSummary(interval=interval, normalized=1.0, p_value=p_value)
+            for name, p_value in zip("abc", p_values, strict=True)
+        }
+        return leaderboard.PolicyRow(scenario="s", policy=policy, seeds=10, metrics=metrics)
+
+    rows = [row("k8s", [1.0, 1.0, 1.0]), row("p", [0.01, 0.04, 0.03])]
+
+    def stars(shown: list[leaderboard.PolicyRow]) -> list[bool]:
+        table = leaderboard.render_markdown(shown, ["a", "b", "c"])
+        cells = table.splitlines()[-1].split("|")[3:-1]
+        return [cell.strip().endswith("*") for cell in cells]
+
+    assert stars(rows) == [True, True, True]
+    assert stars(leaderboard.apply_holm(rows, "k8s")) == [True, False, False]

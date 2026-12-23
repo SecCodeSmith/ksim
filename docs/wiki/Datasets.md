@@ -42,7 +42,7 @@ names, history = context("scenarios/alibaba2018_test.toml")  # float32 [services
 - `context` returns `request_rate` for the whole ticks before `start_s`, in the scenario's service order, and shape `(services, 0)` without a `[trace]` table. Values are raw trace values; `scale` and `compress` are not applied.
 - **No leakage:** no returned sample comes from a tick at or after `start_s`; a tick that `start_s` cuts in half is left out.
 - **The episode is unchanged:** services, their order, the ticks from the boundary on, sizing and the default `duration_s` depend only on the split, so metrics equal those of the same split converted without context.
-- The context equals the tail of the preceding split's file; a service without samples there gets zeros. `convert` exits with code 2 when there are fewer than `N` ticks before the split, as always for `train`.
+- The context equals the tail of the preceding split's file; with more ticks than that split has, it continues into the split before; a service without samples there gets zeros. `convert` exits with code 2 when there are fewer than `N` ticks before the split, as always for `train`.
 - With `wrap = true` and a `--duration` longer than the split, the replay wraps to the start of the file, which is the context.
 
 ### Normalisation
