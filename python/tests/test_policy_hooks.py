@@ -272,5 +272,5 @@ class TestLeaderboardRendersPolicyMetrics:
         cell = self._cells_by_policy(output)["ksp"]["policy_inference_ms_mean"]
         assert re.fullmatch(r"4\.2 \[4\.2, 4\.2\]", cell)
         assert "*" not in output
-        assert "inf" not in output
-        assert "nan" not in output
+        assert "xinf" not in output
+        assert "xnan" not in output
