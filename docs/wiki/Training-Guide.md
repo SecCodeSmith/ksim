@@ -105,6 +105,15 @@ The C API exposes the single environment only.
 
 `ksim.evaluate.evaluate(scenario, policy, name, seeds=range(10))` runs one full episode per seed, resetting with exactly that seed (not one drawn by Gymnasium), and returns reports in the `ksim-bench` schema; `write_reports(reports, out)` writes `<scenario>-<policy>.jsonl`. The default seeds match `ksim-bench run --seeds 10`, so a trained policy is ranked next to the baselines by [`ksim.analysis`](Benchmark-Protocol). A zero-delta policy (every entry `k`) with `control="replicas"` reproduces the `ca` policy's metrics exactly; this is tested (`Env::step` records ticks like `ksim_bench::runner::run_episode`).
 
+A policy may also implement either of two optional hooks (`typing.Protocol`s in `ksim.evaluate`; no base class, and a plain function stays valid):
+
+| Hook | Called | Use |
+|---|---|---|
+| `reset(seed: int) -> None` (`ResettablePolicy`) | once per episode, before its first observation | clear history, seed the model |
+| `episode_metrics() -> dict[str, float]` (`MetricReportingPolicy`) | once per episode, after its last step | report e.g. `{"inference_ms_mean": 4.2}` |
+
+Reported metrics join the report as `policy_<name>`; `evaluate` raises `ValueError` if that name is already a simulator metric.
+
 ## Example: PPO with Stable-Baselines3
 
 `examples/train_ppo.py` trains PPO (`MlpPolicy`) and benchmarks it. It needs the `train` extra (`uv sync --extra train`: stable-baselines3, sb3-contrib, torch).

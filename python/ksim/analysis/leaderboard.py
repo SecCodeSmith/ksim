@@ -18,7 +18,8 @@ _SeedValues = dict[int, float]
 @dataclass(frozen=True)
 class MetricSummary:
     interval: Interval
-    normalized: float
+    normalized: float | None
+    """None when the baseline did not report the metric."""
     p_value: float
 
 
@@ -41,10 +42,10 @@ def load_reports(directory: Path) -> list[dict[str, Any]]:
 
 def summarize(reports: Sequence[dict[str, Any]], baseline: str) -> list[PolicyRow]:
     """One row per (scenario, policy), sorted by scenario then policy name. For each metric:
-    bootstrap CI of the mean, `normalized = mean / baseline mean` (1.0 when both are 0,
-    inf when only the baseline is 0) and the paired Wilcoxon p-value against the baseline on
-    seeds both ran (1.0 for the baseline itself). A scenario without the baseline policy
-    raises ValueError."""
+    bootstrap CI of the mean, `normalized = mean / baseline mean` (1.0 when both are 0, inf
+    when only the baseline is 0, None when the baseline lacks the metric) and the paired
+    Wilcoxon p-value against the baseline on seeds both ran (1.0 for the baseline itself).
+    A scenario without the baseline policy raises ValueError."""
     scenarios = _group_by_scenario(reports)
     rows: list[PolicyRow] = []
     for scenario in sorted(scenarios):
@@ -91,15 +92,15 @@ def _summarize_metric(
     values: _SeedValues, baseline: _SeedValues, is_baseline: bool
 ) -> MetricSummary:
     interval = bootstrap_ci(list(values.values()))
-    baseline_mean = sum(baseline.values()) / len(baseline) if baseline else 0.0
     return MetricSummary(
         interval=interval,
-        normalized=_normalize(interval.mean, baseline_mean),
+        normalized=_normalize(interval.mean, baseline) if baseline else None,
         p_value=1.0 if is_baseline else _paired_p_value(values, baseline),
     )
 
 
-def _normalize(mean: float, baseline_mean: float) -> float:
+def _normalize(mean: float, baseline: _SeedValues) -> float:
+    baseline_mean = sum(baseline.values()) / len(baseline)
     if baseline_mean == 0.0:
         return 1.0 if mean == 0.0 else math.inf
     return mean / baseline_mean
@@ -115,7 +116,8 @@ def _paired_p_value(values: _SeedValues, baseline: _SeedValues) -> float:
 def render_markdown(rows: Sequence[PolicyRow], metrics: Sequence[str]) -> str:
     """A table per scenario: `| policy | seeds | <metric> ... |` with cells
     `mean [low, high] x<normalized>` formatted to 4 significant digits, plus `*` when
-    p < 0.05."""
+    p < 0.05. A metric the policy lacks is an empty cell; one the baseline lacks has no
+    `x<normalized>` part and no star."""
     by_scenario: dict[str, list[PolicyRow]] = defaultdict(list)
     for row in rows:
         by_scenario[row.scenario].append(row)
@@ -133,13 +135,14 @@ def _render_table(scenario: str, rows: Sequence[PolicyRow], metrics: Sequence[st
 
 
 def _render_row(row: PolicyRow, metrics: Sequence[str]) -> str:
-    cells = [_render_cell(row.metrics[m]) if m in row.metrics else "-" for m in metrics]
+    cells = [_render_cell(row.metrics[m]) if m in row.metrics else "" for m in metrics]
     return f"| {row.policy} | {row.seeds} | " + " | ".join(cells) + " |"
 
 
 def _render_cell(summary: MetricSummary) -> str:
     interval = summary.interval
-    cell = (
-        f"{interval.mean:.4g} [{interval.low:.4g}, {interval.high:.4g}] x{summary.normalized:.4g}"
-    )
+    cell = f"{interval.mean:.4g} [{interval.low:.4g}, {interval.high:.4g}]"
+    if summary.normalized is None:
+        return cell
+    cell += f" x{summary.normalized:.4g}"
     return cell + ("*" if summary.p_value < SIGNIFICANCE_LEVEL else "")

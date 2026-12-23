@@ -67,6 +67,7 @@ python -m ksim.analysis results --baseline k8s --metrics availability,slo_compli
 - Paired **Wilcoxon signed-rank** test (two-sided, `scipy.stats.wilcoxon`) against the baseline on the seeds both ran; a cell gets `*` when p < 0.05. No multiple-comparison correction is applied yet.
 - **Normalised score** `x<n>` = policy mean / baseline mean (1 when both are 0, infinity when only the baseline is 0). It is not direction-aware; read it with the metric's direction (lower is better for cost, timeshares and accuracies).
 - Cells render as `mean [low, high] x<normalised>` with 4 significant digits.
+- `policy_*` metrics are reported by the policy itself (see [Training Guide](Training-Guide#evaluation-parity)) and are treated like any other metric. A metric the policy did not report is an empty cell; one the baseline did not report has no `x<normalised>` and no test.
 
 ## Example leaderboard
 
