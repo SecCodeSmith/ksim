@@ -84,7 +84,7 @@ Dependabot/Renovate for Cargo, uv, GitHub Actions and base images.
 | Parallel vector env | `rayon` | 1.12.0 | data-parallel stepping |
 | Trace IO | `memmap2` | 0.9.11 | zero-copy mmap of `.ksimtrace` |
 | RNG | `rand` / `rand_chacha` | 0.10.3 / 0.10.0 | reproducible seeded streams |
-| Config | `serde` / `toml` / `serde_json` | 1.0.229 / 1.1.6 / 1.0.151 | scenario files, reports |
+| Config | `serde` / `toml` / `serde_json` | 1.0.230 / 1.1.6 / 1.0.157 | scenario files, reports |
 | CLI | `clap` | 4.6.7 | `ksim-bench` |
 | Errors | `thiserror` (libs) / `anyhow` (bins) | 2.0.21 / 1.0.104 | typed errors in libraries |
 | Stats in Rust | `statrs` | 0.19.1 | distributions for latencies/queueing |
