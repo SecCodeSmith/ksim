@@ -15,11 +15,15 @@ Sizing rules, per trace series (cpu in millicores, memory in bytes, all per tick
   pool_cpu_millis) nodes clamped to [1, max_nodes]; `min_nodes` = 1.
 - `[trace]` points at the trace relative to the output file's directory, `wrap = true`;
   `duration_s` defaults to the trace length and `tick_s` is the trace tick.
+- when `options.start_s` is given it is written as `[trace] start_s`, the ticks before the one
+  containing it are left out of the sizing above, and the default `duration_s` is the trace
+  length minus `start_s`.
 - the SLO is P95 latency `slo_latency_ms`, `max_error_rate = 0.01`,
   `availability_target = 0.999`.
 - a `[latency]` table with `image_pull_s` is written only when `options.image_pull_s` is given.
 
-Options must be positive, except `image_pull_s`, which may be 0.
+Options must be positive, except `image_pull_s` and `start_s`, which may be 0; `start_s` must
+also be before the end of the trace.
 """
 
 import json
@@ -36,7 +40,7 @@ _MIB = 2**20
 _MEMORY_STEP_MIB = 64
 _MIN_MAX_REPLICAS = 10
 _SIZING_PERCENTILE = 95
-_ZERO_ALLOWED = frozenset({"image_pull_s"})
+_ZERO_ALLOWED = frozenset({"image_pull_s", "start_s"})
 
 
 @dataclass(frozen=True)
@@ -52,6 +56,7 @@ class ScenarioOptions:
     price_per_hour: float = 0.3
     slo_latency_ms: float = 250.0
     image_pull_s: int | None = None
+    start_s: int | None = None
 
 
 @dataclass(frozen=True)
@@ -82,12 +87,16 @@ def _render_with_service_count(
 ) -> tuple[str, int]:
     _validate(options)
     tick_s, series = _read_trace(trace)
-    sizings = [_size_service(item, options) for item in series]
-    duration_s = options.duration_s or len(series[0].cpu_millis) * tick_s
+    start_s = options.start_s or 0
+    trace_s = len(series[0].cpu_millis) * tick_s
+    if start_s >= trace_s:
+        raise ValueError(f"start_s must be before the trace end at {trace_s} s, got {start_s}")
+    sizings = [_size_service(_from_tick(item, start_s // tick_s), options) for item in series]
+    duration_s = options.duration_s or trace_s - start_s
     sections = [
         _header(options.name or trace.stem, duration_s, tick_s, options),
         *_latency_sections(options),
-        _trace_section(_relative_posix(trace, output)),
+        _trace_section(_relative_posix(trace, output), options.start_s),
         _pool_section(sizings, options),
         *(_service_section(sizing, options) for sizing in sizings),
     ]
@@ -116,6 +125,15 @@ def _read_trace(trace: Path) -> tuple[int, list[ServiceSeries]]:
 def _relative_posix(trace: Path, output: Path) -> str:
     relative = os.path.relpath(trace.resolve(), output.resolve().parent)
     return Path(relative).as_posix()
+
+
+def _from_tick(series: ServiceSeries, first_tick: int) -> ServiceSeries:
+    return ServiceSeries(
+        name=series.name,
+        request_rate=series.request_rate[first_tick:],
+        cpu_millis=series.cpu_millis[first_tick:],
+        memory_bytes=series.memory_bytes[first_tick:],
+    )
 
 
 def _size_service(series: ServiceSeries, options: ScenarioOptions) -> _ServiceSizing:
@@ -171,8 +189,9 @@ def _latency_sections(options: ScenarioOptions) -> list[str]:
     return [f"[latency]\nimage_pull_s = {options.image_pull_s}\n"]
 
 
-def _trace_section(path: str) -> str:
-    return f"[trace]\npath = {_string(path)}\nwrap = true\n"
+def _trace_section(path: str, start_s: int | None) -> str:
+    start = "" if start_s is None else f"start_s = {start_s}\n"
+    return f"[trace]\npath = {_string(path)}\nwrap = true\n{start}"
 
 
 def _pool_section(sizings: list[_ServiceSizing], options: ScenarioOptions) -> str:
