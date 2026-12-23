@@ -4,11 +4,11 @@ import json
 import math
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from ksim.analysis.stats import Interval, bootstrap_ci, paired_wilcoxon
+from ksim.analysis.stats import Interval, bootstrap_ci, holm_adjust, paired_wilcoxon
 
 SIGNIFICANCE_LEVEL = 0.05
 
@@ -113,11 +113,33 @@ def _paired_p_value(values: _SeedValues, baseline: _SeedValues) -> float:
     return paired_wilcoxon([values[s] for s in shared], [baseline[s] for s in shared])
 
 
+def apply_holm(rows: Sequence[PolicyRow], baseline: str) -> list[PolicyRow]:
+    """Copies of `rows` with Holm-adjusted p-values. Each scenario is its own family: every
+    metric of every non-baseline policy that the baseline also reported."""
+    baseline_metrics = {row.scenario: row.metrics.keys() for row in rows if row.policy == baseline}
+    families: dict[str, list[tuple[int, str]]] = defaultdict(list)
+    for index, row in enumerate(rows):
+        if row.policy != baseline:
+            families[row.scenario].extend(
+                (index, metric)
+                for metric in row.metrics
+                if metric in baseline_metrics[row.scenario]
+            )
+    metrics_by_row = [dict(row.metrics) for row in rows]
+    for family in families.values():
+        adjusted = holm_adjust([rows[index].metrics[metric].p_value for index, metric in family])
+        for (index, metric), p_value in zip(family, adjusted, strict=True):
+            metrics_by_row[index][metric] = replace(metrics_by_row[index][metric], p_value=p_value)
+    return [
+        replace(row, metrics=metrics) for row, metrics in zip(rows, metrics_by_row, strict=True)
+    ]
+
+
 def render_markdown(rows: Sequence[PolicyRow], metrics: Sequence[str]) -> str:
     """A table per scenario: `| policy | seeds | <metric> ... |` with cells
-    `mean [low, high] x<normalized>` formatted to 4 significant digits, plus `*` when
-    p < 0.05. A metric the policy lacks is an empty cell; one the baseline lacks has no
-    `x<normalized>` part and no star."""
+    `mean [low, high] x<normalized>` formatted to 4 significant digits, plus `*` when the
+    summary's p-value (raw, or adjusted by `apply_holm`) is below 0.05. A metric the policy
+    lacks is an empty cell; one the baseline lacks has no `x<normalized>` part and no star."""
     by_scenario: dict[str, list[PolicyRow]] = defaultdict(list)
     for row in rows:
         by_scenario[row.scenario].append(row)

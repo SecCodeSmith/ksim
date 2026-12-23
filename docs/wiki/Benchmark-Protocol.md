@@ -57,6 +57,7 @@ Reference policies (`static-*`, `oracle`) only choose replicas, using `max(1, ce
 ksim-bench list-policies
 ksim-bench run --scenario scenarios/synthetic_step.toml --policy k8s --seeds 8 --out results/
 python -m ksim.analysis results --baseline k8s --metrics availability,slo_compliance,cost
+python -m ksim.analysis results --baseline k8s --correction holm
 ```
 
 `run` writes `<scenario>-<policy>.jsonl` (one report per seed) and `.csv` (`scenario,policy,seed,<metrics sorted by name>`) into `--out` (default `results`). `ksim.analysis` reads every `*.jsonl`, needs the baseline policy in each scenario and defaults to all metrics.
@@ -64,7 +65,8 @@ python -m ksim.analysis results --baseline k8s --metrics availability,slo_compli
 ## Statistics
 
 - Mean per metric with a **percentile bootstrap 95 % CI**: 10 000 resamples of the per-seed values, generator seed 0, 2.5th and 97.5th percentiles of the resampled means (Efron and Tibshirani, 1993).
-- Paired **Wilcoxon signed-rank** test (two-sided, `scipy.stats.wilcoxon`) against the baseline on the seeds both ran; a cell gets `*` when p < 0.05. No multiple-comparison correction is applied yet.
+- Paired **Wilcoxon signed-rank** test (two-sided, `scipy.stats.wilcoxon`) against the baseline on the seeds both ran; a cell gets `*` when p < 0.05. By default p-values are not corrected, so with many policies and metrics some stars appear by chance.
+- `--correction holm` applies the **Holm-Bonferroni** step-down correction (Holm, 1979) per scenario and stars a cell only when its adjusted p < 0.05. The family is every policy-by-metric test of the scenario, including metrics hidden by `--metrics`; the baseline row and metrics the baseline lacks are not tests. With 10 seeds the smallest possible p-value is 0.00195, so in a family of 26 or more tests nothing can reach significance: use more seeds.
 - **Normalised score** `x<n>` = policy mean / baseline mean (1 when both are 0, infinity when only the baseline is 0). It is not direction-aware; read it with the metric's direction (lower is better for cost, timeshares and accuracies).
 - Cells render as `mean [low, high] x<normalised>` with 4 significant digits.
 - `policy_*` metrics are reported by the policy itself (see [Training Guide](Training-Guide#evaluation-parity)) and are treated like any other metric. A metric the policy did not report is an empty cell; one the baseline did not report has no `x<normalised>` and no test.

@@ -141,4 +141,4 @@ for _ in 0..240 {
 
 ## Reference policies
 
-Static peak over-provisioning, static average, and a clairvoyant oracle that knows future demand (upper bound). **Planned** (Milestone 4).
+Static peak over-provisioning, static average, and a clairvoyant oracle that knows future demand (upper bound). **Implemented** (Milestone 4): `ksim-bench list-policies` lists them as `static-peak`, `static-average` and `oracle`; see [Benchmark Protocol](Benchmark-Protocol#policies) for how they are sized.

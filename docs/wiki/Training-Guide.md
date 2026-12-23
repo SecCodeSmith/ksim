@@ -49,6 +49,8 @@ Time: `sin` and `cos` of the time of day (period 86 400 s).
 - With `control="replicas_and_nodes"`, one 3-way entry per pool: node delta `a - 1`.
 - With `control="replicas"` the Cluster Autoscaler manages nodes exactly as in the `k8s` benchmark policy, seeded with the episode seed.
 
+**Comparing with `k8s`:** set `max_replica_step` at least as large as the biggest HPA step in the scenario. The default of 3 limits a policy to ±3 pods per tick, while the HPA can double the replica count in one tick, so a smaller step measures the action limit rather than the policy.
+
 Actions outside their bounds are rejected (`ActionOutOfRange`); nothing is stepped on error.
 
 ## Reward

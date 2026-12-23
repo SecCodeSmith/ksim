@@ -1,4 +1,5 @@
-"""`python -m ksim.analysis RESULTS_DIR --baseline k8s [--metrics a,b]` prints a leaderboard."""
+"""`python -m ksim.analysis RESULTS_DIR --baseline k8s [--metrics a,b] [--correction holm]`
+prints a leaderboard."""
 
 import argparse
 import sys
@@ -6,7 +7,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from ksim.analysis.leaderboard import load_reports, render_markdown, summarize
+from ksim.analysis.leaderboard import apply_holm, load_reports, render_markdown, summarize
 
 
 def _parse(argv: Sequence[str]) -> argparse.Namespace:
@@ -14,6 +15,12 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("results_dir", type=Path)
     parser.add_argument("--baseline", default="k8s")
     parser.add_argument("--metrics", help="comma-separated metric names (default: all)")
+    parser.add_argument(
+        "--correction",
+        choices=["none", "holm"],
+        default="none",
+        help="multiple-comparison correction over all metrics of a scenario (default: none)",
+    )
     return parser.parse_args(argv)
 
 
@@ -36,6 +43,8 @@ def main(argv: list[str]) -> int:
     except ValueError as error:
         print(str(error), file=sys.stderr)
         return 1
+    if args.correction == "holm":
+        rows = apply_holm(rows, args.baseline)
     print(render_markdown(rows, metrics))
     return 0
 

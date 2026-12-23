@@ -10,6 +10,7 @@
 - J. Guo, Z. Chang, S. Wang, et al. "Who Limits the Resource Efficiency of My Datacenter: An Analysis of Alibaba Datacenter Traces." IWQoS 2019.
 - B. Beyer, C. Jones, J. Petoff, N. R. Murphy (eds.). "Site Reliability Engineering: How Google Runs Production Systems." O'Reilly, 2016.
 - A. O. Allen. "Probability, Statistics, and Queueing Theory with Computer Science Applications." Academic Press (Allen-Cunneen approximation).
+- S. Holm. "A Simple Sequentially Rejective Multiple Test Procedure." Scandinavian Journal of Statistics 6(2), 1979, pp. 65-70.
 
 ## Datasets
 
