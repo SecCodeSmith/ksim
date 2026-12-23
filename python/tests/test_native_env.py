@@ -14,7 +14,7 @@ class TestKsimEnvProperties:
     """Test basic properties of KsimEnv."""
 
     def test_observation_len(self):
-        """observation_len returns the observation length: service_slots * 10 + pools * 5 + 2."""
+        """observation_len returns the observation length: service_slots * 11 + pools * 5 + 2."""
         env = native.KsimEnv(TINY_SCENARIO)
         obs_len = env.observation_len
         assert isinstance(obs_len, int)
@@ -227,9 +227,9 @@ class TestKsimEnvServiceSlots:
         env_padded = native.KsimEnv(TINY_SCENARIO, service_slots=4)
         obs_default = env_default.observation_len
         obs_padded = env_padded.observation_len
-        # Observation: service_slots * 10 + pools * 5 + 2
+        # Observation: service_slots * 11 + pools * 5 + 2
         # Default: 2 services, env_padded: 4 services
-        assert obs_padded == obs_default + (4 - 2) * 10
+        assert obs_padded == obs_default + (4 - 2) * 11
 
 
 class TestKsimEnvMetrics:

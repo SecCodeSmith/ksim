@@ -13,7 +13,7 @@ fn observation_len_basic() {
     let config = EnvConfig::default();
     let layout = Layout::new(&scenario, &config).unwrap();
 
-    let expected = scenario.services.len() * 10 + scenario.pools.len() * 5 + 2;
+    let expected = scenario.services.len() * 11 + scenario.pools.len() * 5 + 2;
     assert_eq!(layout.observation_len(), expected);
 }
 
@@ -26,7 +26,7 @@ fn observation_len_with_service_slots() {
     };
     let layout = Layout::new(&scenario, &config).unwrap();
 
-    let expected = 5 * 10 + scenario.pools.len() * 5 + 2;
+    let expected = 5 * 11 + scenario.pools.len() * 5 + 2;
     assert_eq!(layout.observation_len(), expected);
 }
 

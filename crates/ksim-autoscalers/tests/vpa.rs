@@ -78,6 +78,7 @@ fn constant_usage_produces_recommendation() {
                     memory_usage_bytes: memory_per_pod_bytes * f64::from(ready_pods),
                     ..Default::default()
                 },
+                offered_rps: 0.0,
             }],
             pools: vec![],
             nodes: vec![],
@@ -157,6 +158,7 @@ fn minimums_applied() {
                     memory_usage_bytes: memory_per_pod_bytes * f64::from(ready_pods),
                     ..Default::default()
                 },
+                offered_rps: 0.0,
             }],
             pools: vec![],
             nodes: vec![],
@@ -200,6 +202,7 @@ fn updater_auto_mode_below_lower_bound() {
                     memory_usage_bytes: (300.0 * MIB as f64) * 4.0,
                     ..Default::default()
                 },
+                offered_rps: 0.0,
             }],
             pools: vec![],
             nodes: vec![],
@@ -225,6 +228,7 @@ fn updater_auto_mode_below_lower_bound() {
                 memory_usage_bytes: (300.0 * MIB as f64) * 4.0,
                 ..Default::default()
             },
+            offered_rps: 0.0,
         }],
         pools: vec![],
         nodes: vec![],
@@ -254,6 +258,7 @@ fn updater_auto_mode_below_lower_bound() {
                 memory_usage_bytes: (300.0 * MIB as f64) * 4.0,
                 ..Default::default()
             },
+            offered_rps: 0.0,
         }],
         pools: vec![],
         nodes: vec![],
@@ -288,6 +293,7 @@ fn updater_auto_mode_min_replicas_check() {
                     memory_usage_bytes: 300.0 * MIB as f64,
                     ..Default::default()
                 },
+                offered_rps: 0.0,
             }],
             pools: vec![],
             nodes: vec![],
@@ -313,6 +319,7 @@ fn updater_auto_mode_min_replicas_check() {
                 memory_usage_bytes: 300.0 * MIB as f64,
                 ..Default::default()
             },
+            offered_rps: 0.0,
         }],
         pools: vec![],
         nodes: vec![],
@@ -346,6 +353,7 @@ fn updater_auto_mode_requests_in_bounds() {
                     memory_usage_bytes: (300.0 * MIB as f64) * 4.0,
                     ..Default::default()
                 },
+                offered_rps: 0.0,
             }],
             pools: vec![],
             nodes: vec![],
@@ -371,6 +379,7 @@ fn updater_auto_mode_requests_in_bounds() {
                 memory_usage_bytes: (300.0 * MIB as f64) * 4.0,
                 ..Default::default()
             },
+            offered_rps: 0.0,
         }],
         pools: vec![],
         nodes: vec![],
@@ -409,6 +418,7 @@ fn initial_mode_never_evicts() {
                     memory_usage_bytes: (300.0 * MIB as f64) * 4.0,
                     ..Default::default()
                 },
+                offered_rps: 0.0,
             }],
             pools: vec![],
             nodes: vec![],
@@ -434,6 +444,7 @@ fn initial_mode_never_evicts() {
                 memory_usage_bytes: (300.0 * MIB as f64) * 4.0,
                 ..Default::default()
             },
+            offered_rps: 0.0,
         }],
         pools: vec![],
         nodes: vec![],
@@ -471,6 +482,7 @@ fn off_mode_returns_empty() {
                     memory_usage_bytes: (300.0 * MIB as f64) * 4.0,
                     ..Default::default()
                 },
+                offered_rps: 0.0,
             }],
             pools: vec![],
             nodes: vec![],
@@ -496,6 +508,7 @@ fn off_mode_returns_empty() {
                 memory_usage_bytes: (300.0 * MIB as f64) * 4.0,
                 ..Default::default()
             },
+            offered_rps: 0.0,
         }],
         pools: vec![],
         nodes: vec![],
@@ -527,6 +540,7 @@ fn recommend_resources_returns_one_entry_per_service() {
                     memory_usage_bytes: (300.0 * MIB as f64) * 4.0,
                     ..Default::default()
                 },
+                offered_rps: 0.0,
             },
             ServiceObservation {
                 desired: 2,
@@ -541,6 +555,7 @@ fn recommend_resources_returns_one_entry_per_service() {
                     memory_usage_bytes: (300.0 * MIB as f64) * 2.0,
                     ..Default::default()
                 },
+                offered_rps: 0.0,
             },
             ServiceObservation {
                 desired: 1,
@@ -555,6 +570,7 @@ fn recommend_resources_returns_one_entry_per_service() {
                     memory_usage_bytes: 300.0 * MIB as f64,
                     ..Default::default()
                 },
+                offered_rps: 0.0,
             },
         ],
         pools: vec![],

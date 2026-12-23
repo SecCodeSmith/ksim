@@ -1,19 +1,26 @@
 """`python -m ksim.datasets convert --source SOURCE --input DIR --output FILE
-[--tick 15] [--top 50] [--split train|validation|test] [UNIT FLAGS]`
+[--tick 15] [--top 50] [--split train|validation|test] [--context-ticks 0]
+[UNIT FLAGS]`
 and `python -m ksim.datasets scenario --trace FILE --output FILE [SIZING FLAGS]`.
 
 Unit flags map to `sources.Units`: `--memory-bytes-per-unit`, `--cpu-millis-per-request`,
 `--cpu-millis-per-unit`, `--container-cpu-millis`, `--container-memory-bytes`; a flag the
 source does not support returns 2. Sizing flags map to `scenario.ScenarioOptions`: `--name`,
 `--duration`, `--requests-cpu`, `--cpu-per-request`, `--hpa-target`, `--pool-cpu`,
-`--pool-memory`, `--max-nodes`, `--price`, `--slo-latency`. `scenario` prints the service
-count and output path; returns 2 for a missing or invalid trace.
+`--pool-memory`, `--max-nodes`, `--price`, `--slo-latency`, `--image-pull`, `--start-s`.
+`scenario` prints the service count and output path; returns 2 for a missing or invalid trace
+or option.
+
+`--context-ticks N` puts the N ticks before the split boundary in front of the split; services,
+their order and the split's own ticks are those of a conversion without it, and a service with
+no earlier samples gets zeros. It returns 2 for a negative N or one reaching before the trace
+start.
 
 Input files per source, found by name inside DIR: alibaba2018 `container_meta.csv` and
 `container_usage.csv`; alibaba2021 `MSResource*.csv` and `MSRTQps*.csv`; azure2019 the
 three `*.anon.dNN.csv` families (day from NN); borg2019 `instance_usage*.csv`. The split
-window comes from `normalize.SPLITS`. Prints the service count and tick count; returns 2
-for missing inputs or an unknown source.
+window comes from `normalize.SPLITS`. `convert` prints the service count and tick count;
+returns 2 for missing inputs or an unknown source.
 """
 
 import argparse
@@ -21,8 +28,15 @@ import sys
 from dataclasses import fields
 from pathlib import Path
 
-from ksim.datasets.ksimtrace import write
-from ksim.datasets.normalize import SPLITS, to_series, top_services
+from ksim.datasets.ksimtrace import ServiceSeries, write
+from ksim.datasets.normalize import (
+    SPLITS,
+    Window,
+    history_window,
+    prepend_history,
+    to_series,
+    top_services,
+)
 from ksim.datasets.scenario import ScenarioOptions, generate
 from ksim.datasets.sources import LOADERS, MissingInputError, Units
 
@@ -39,6 +53,7 @@ def _parser() -> argparse.ArgumentParser:
     convert.add_argument("--tick", type=int, default=15)
     convert.add_argument("--top", type=int, default=50)
     convert.add_argument("--split", choices=["train", "validation", "test"], default="train")
+    convert.add_argument("--context-ticks", type=int, default=0)
     _add_unit_flags(convert)
     scenario = commands.add_parser("scenario", help="generate a benchmark scenario TOML")
     scenario.add_argument("--trace", required=True, type=Path)
@@ -63,6 +78,8 @@ def _add_sizing_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--max-nodes", type=int)
     parser.add_argument("--price", type=float, dest="price_per_hour")
     parser.add_argument("--slo-latency", type=float, dest="slo_latency_ms")
+    parser.add_argument("--image-pull", type=int, dest="image_pull_s")
+    parser.add_argument("--start-s", type=int)
 
 
 def _units(args: argparse.Namespace) -> Units:
@@ -83,15 +100,33 @@ def _fail(message: str) -> int:
     return USAGE_ERROR
 
 
+def _history_window(args: argparse.Namespace) -> Window | None:
+    if args.context_ticks == 0:
+        return None
+    try:
+        return history_window(SPLITS[args.source], args.split, args.tick, args.context_ticks)
+    except ValueError as error:
+        raise ValueError(f"--context-ticks {args.context_ticks}: {error}") from error
+
+
+def _series(args: argparse.Namespace) -> list[ServiceSeries]:
+    window = SPLITS[args.source][args.split]
+    history = _history_window(args)
+    load_window = window if history is None else Window(history.start_s, window.end_s)
+    frame = LOADERS[args.source](args.input, load_window, _units(args))
+    series = top_services(to_series(frame, args.tick, window), args.top)
+    if history is None:
+        return series
+    return prepend_history(series, to_series(frame, args.tick, history), args.context_ticks)
+
+
 def _convert(args: argparse.Namespace) -> int:
     if args.source not in LOADERS:
         return _fail(f"unknown source {args.source!r}; expected one of {sorted(LOADERS)}")
     if not args.input.is_dir():
         return _fail(f"input directory {args.input} does not exist")
-    window = SPLITS[args.source][args.split]
     try:
-        frame = LOADERS[args.source](args.input, window, _units(args))
-        series = top_services(to_series(frame, args.tick, window), args.top)
+        series = _series(args)
     except (MissingInputError, ValueError) as error:
         return _fail(str(error))
     if not series:

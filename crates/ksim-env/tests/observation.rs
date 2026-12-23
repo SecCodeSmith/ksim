@@ -13,7 +13,7 @@ use ksim_env::{
 };
 
 #[test]
-fn service_features_ten_per_slot() {
+fn service_features_eleven_per_slot() {
     let scenario = common::make_scenario();
     let config = EnvConfig::default();
     let layout = Layout::new(&scenario, &config).unwrap();
@@ -34,6 +34,7 @@ fn utilization_zero_with_no_ready_pods() {
     let obs = Observation {
         now: SimTime::from_secs(0),
         services: vec![ServiceObservation {
+            offered_rps: 0.0,
             desired: 5,
             ready: 0,
             pending: 0,
@@ -89,6 +90,7 @@ fn rps_encoded_as_ln_one_plus_rps() {
     let obs = Observation {
         now: SimTime::from_secs(0),
         services: vec![ServiceObservation {
+            offered_rps: 0.0,
             desired: 5,
             ready: 5,
             pending: 0,
@@ -153,7 +155,7 @@ fn time_features_sin_cos_at_21600() {
     let mut out = vec![0.0; layout.observation_len()];
     encode(&obs, &layout, &mut out);
 
-    let service_features_end = layout.service_slots * 10;
+    let service_features_end = layout.service_slots * 11;
     let pool_features_end = service_features_end + layout.pools * 5;
 
     let sin_value = out[pool_features_end];
@@ -184,8 +186,8 @@ fn padding_slots_all_zero() {
     encode(&obs, &layout, &mut out);
 
     for i in 1..5 {
-        for j in 0..10 {
-            assert_abs_diff_eq!(out[i * 10 + j], 0.0);
+        for j in 0..11 {
+            assert_abs_diff_eq!(out[i * 11 + j], 0.0);
         }
     }
 }
@@ -210,10 +212,10 @@ fn mask_one_for_real_service_zero_for_padding() {
     let mut out = vec![0.0; layout.observation_len()];
     encode(&obs, &layout, &mut out);
 
-    assert_abs_diff_eq!(out[10 - 1], 1.0);
-    assert_abs_diff_eq!(out[2 * 10 - 1], 1.0);
-    assert_abs_diff_eq!(out[3 * 10 - 1], 0.0);
-    assert_abs_diff_eq!(out[4 * 10 - 1], 0.0);
+    assert_abs_diff_eq!(out[9], 1.0);
+    assert_abs_diff_eq!(out[11 + 9], 1.0);
+    assert_abs_diff_eq!(out[2 * 11 + 9], 0.0);
+    assert_abs_diff_eq!(out[3 * 11 + 9], 0.0);
 }
 
 #[test]
@@ -225,6 +227,7 @@ fn clipping_at_high_value() {
     let obs = Observation {
         now: SimTime::from_secs(0),
         services: vec![ServiceObservation {
+            offered_rps: 0.0,
             desired: 100,
             ready: 100,
             pending: 0,

@@ -59,6 +59,7 @@ fn encode_service(
         ratio(f64::from(service.pending), max_replicas),
         ratio(f64::from(service.outdated), max_replicas),
         1.0,
+        service.offered_rps.ln_1p(),
     ];
     write_features(&features, slot);
 }

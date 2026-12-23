@@ -12,11 +12,11 @@ use crate::{
         NodeObservation, Observation, PodPlacement, PoolObservation, ScrapeConfig,
         ServiceObservation,
     },
-    performance::{PerformanceModel, ServiceCapacity, ServiceSignals},
+    performance::{PerformanceModel, ServiceCapacity},
     resources::Resources,
     rng::{Concern, RngStreams},
     scheduler::{LeastAllocated, Scheduler, ScoringPolicy},
-    scrape::MetricsPipeline,
+    scrape::{MetricsPipeline, ServiceSample},
     time::{SimDuration, SimTime},
     workload::WorkloadSource,
 };
@@ -170,7 +170,7 @@ impl SimulationBuilder {
             lifecycle_rng: RngStreams::new(self.seed).stream(Concern::Lifecycle),
             workload,
             performance,
-            signals: Vec::new(),
+            samples: Vec::new(),
         };
         simulation.warm_start();
         Ok(simulation)
@@ -207,7 +207,7 @@ pub struct Simulation {
     workload: Box<dyn WorkloadSource>,
     performance: PerformanceRouter,
     metrics: MetricsPipeline,
-    signals: Vec<ServiceSignals>,
+    samples: Vec<ServiceSample>,
 }
 
 /// One performance model per service: the per-service override, else the shared default.
@@ -272,7 +272,7 @@ impl Simulation {
         self.remove_drained_nodes();
         self.schedule_pending_pods();
         self.evaluate_services();
-        self.metrics.scrape(self.now, &self.signals);
+        self.metrics.scrape(self.now, &self.samples);
         self.publish_observation();
         &self.observation
     }
@@ -516,20 +516,20 @@ impl Simulation {
     }
 
     fn evaluate_services(&mut self) {
-        let mut signals = std::mem::take(&mut self.signals);
-        signals.clear();
+        let mut samples = std::mem::take(&mut self.samples);
+        samples.clear();
         for index in 0..self.cluster.service_count() {
             let service = ServiceId(index_to_id(index));
-            let evaluated = self.evaluate_service(service);
-            if evaluated.oom {
+            let sample = self.evaluate_service(service);
+            if sample.signals.oom {
                 self.restart_running_pods(service);
             }
-            signals.push(evaluated);
+            samples.push(sample);
         }
-        self.signals = signals;
+        self.samples = samples;
     }
 
-    fn evaluate_service(&self, service: ServiceId) -> ServiceSignals {
+    fn evaluate_service(&self, service: ServiceId) -> ServiceSample {
         let spec = self.cluster.service_spec(service);
         let capacity = ServiceCapacity {
             ready_pods: self.cluster.count_pods(service, PodPhase::Running),
@@ -537,7 +537,10 @@ impl Simulation {
             limits: spec.limits,
         };
         let demand = self.workload.demand(service, self.now);
-        self.performance.model(service).evaluate(&capacity, &demand)
+        ServiceSample {
+            signals: self.performance.model(service).evaluate(&capacity, &demand),
+            offered_rps: demand.request_rate,
+        }
     }
 
     fn restart_running_pods(&mut self, service: ServiceId) {
@@ -567,7 +570,7 @@ impl Simulation {
     }
 
     fn observe_services(&self, out: &mut Vec<ServiceObservation>) {
-        let signals = self.metrics.published();
+        let samples = self.metrics.published();
         out.clear();
         out.extend((0..self.cluster.service_count()).map(|index| {
             let service = ServiceId(index_to_id(index));
@@ -581,7 +584,8 @@ impl Simulation {
                 outdated: self.cluster.count_outdated(service),
                 requests: spec.requests,
                 limits: spec.limits,
-                signals: signals[index],
+                signals: samples[index].signals,
+                offered_rps: samples[index].offered_rps,
             }
         }));
     }

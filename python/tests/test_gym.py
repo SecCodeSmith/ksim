@@ -254,8 +254,8 @@ class TestKsimGymEnvOptions:
         env2 = make(TINY_SCENARIO, service_slots=4)
         obs_len1 = env1.observation_space.shape[0]
         obs_len2 = env2.observation_space.shape[0]
-        # 4 services pad vs 2 services = +2*10 dimensions
-        assert obs_len2 == obs_len1 + (4 - 2) * 10
+        # 4 services pad vs 2 services = +2*11 dimensions
+        assert obs_len2 == obs_len1 + (4 - 2) * 11
 
 
 class TestKsimGymEnvChecker:

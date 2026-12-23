@@ -35,6 +35,7 @@ Counts are the current API-server view; `signals` are the lagged scrape.
 | `unschedulable` | pods the scheduler could not place |
 | `requests` | current per-pod requests of the service |
 | `signals` | CPU, memory, served RPS, p50/p95/p99 latency, error rate, throttled fraction, `oom` |
+| `offered_rps` | requests/s the workload asked for, before rejections and timeouts; lagged like `signals` |
 | pool `ready`, `provisioning` | nodes in each phase |
 
 ## Scheduler
@@ -43,7 +44,7 @@ Simplified kube-scheduler: filter `NodeResourcesFit` on requests, score `LeastAl
 
 ## Lifecycle latencies
 
-`LatencyModel` (`DefaultLatencies`, `FixedLatencies`): pod startup = image pull + uniform(1 s, 5 s) (SIG-scalability SLO, p99 <= 5 s excluding image pull), node provisioning uniform(60 s, 180 s), termination 30 s.
+`LatencyModel` (`DefaultLatencies`, `FixedLatencies`): pod startup = image pull + uniform(1 s, 5 s) (SIG-scalability SLO, p99 <= 5 s excluding image pull), node provisioning uniform(60 s, 180 s), termination 30 s. A benchmark scenario overrides any of these with its `[latency]` table (see [Benchmark Protocol](Benchmark-Protocol)); a pod bound at `t` is `Running` at `t + image_pull_s + uniform(pod_start_min_s, pod_start_max_s)`. There is no per-node image cache: every start pays the full pull.
 
 ## Performance models
 

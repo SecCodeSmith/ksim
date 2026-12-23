@@ -23,6 +23,7 @@ fn cpu_utilisation_concrete_numbers() {
     let obs = Observation {
         now: SimTime::from_secs(0),
         services: vec![ServiceObservation {
+            offered_rps: 0.0,
             desired: 10,
             ready: 5,
             pending: 0,
@@ -70,6 +71,7 @@ fn memory_utilisation_concrete_numbers() {
     let obs = Observation {
         now: SimTime::from_secs(0),
         services: vec![ServiceObservation {
+            offered_rps: 0.0,
             desired: 10,
             ready: 4,
             pending: 0,
@@ -118,6 +120,7 @@ fn latency_ratio_feature_index_3_p95() {
     let obs = Observation {
         now: SimTime::from_secs(0),
         services: vec![ServiceObservation {
+            offered_rps: 0.0,
             desired: 5,
             ready: 5,
             pending: 0,
@@ -215,6 +218,7 @@ target_cpu_utilization = 0.7
     let obs = Observation {
         now: SimTime::from_secs(0),
         services: vec![ServiceObservation {
+            offered_rps: 0.0,
             desired: 5,
             ready: 5,
             pending: 0,
@@ -261,6 +265,7 @@ fn error_rate_feature_index_4() {
     let obs = Observation {
         now: SimTime::from_secs(0),
         services: vec![ServiceObservation {
+            offered_rps: 0.0,
             desired: 5,
             ready: 5,
             pending: 0,
@@ -307,6 +312,7 @@ fn ready_desired_pending_outdated_divided_by_max_replicas() {
     let obs = Observation {
         now: SimTime::from_secs(0),
         services: vec![ServiceObservation {
+            offered_rps: 0.0,
             desired: 8,
             ready: 6,
             pending: 1,
@@ -374,7 +380,7 @@ fn pool_features_ready_provisioning_draining_over_max_nodes() {
     let mut out = vec![0.0; layout.observation_len()];
     encode(&obs, &layout, &mut out);
 
-    let service_features_end = layout.service_slots * 10;
+    let service_features_end = layout.service_slots * 11;
     let max_nodes = 10.0;
 
     assert_abs_diff_eq!(out[service_features_end], 3.0 / max_nodes, epsilon = 1e-5);
@@ -417,7 +423,7 @@ fn pool_features_cpu_requested_over_allocatable() {
     let mut out = vec![0.0; layout.observation_len()];
     encode(&obs, &layout, &mut out);
 
-    let service_features_end = layout.service_slots * 10;
+    let service_features_end = layout.service_slots * 11;
 
     assert_abs_diff_eq!(out[service_features_end + 3], 0.0, epsilon = 1e-5);
 }
@@ -439,7 +445,7 @@ fn pool_features_mask_one() {
     let mut out = vec![0.0; layout.observation_len()];
     encode(&obs, &layout, &mut out);
 
-    let service_features_end = layout.service_slots * 10;
+    let service_features_end = layout.service_slots * 11;
     assert_abs_diff_eq!(out[service_features_end + 4], 1.0, epsilon = 1e-5);
 }
 

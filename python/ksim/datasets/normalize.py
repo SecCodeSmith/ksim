@@ -5,6 +5,7 @@ Loaders produce a long frame with columns `time_s` (float, seconds from trace st
 """
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 import numpy as np
@@ -45,6 +46,53 @@ SPLITS: dict[str, dict[str, Window]] = {
         "test": Window(24 * DAY, 31 * DAY),
     },
 }
+
+
+def history_window(
+    splits: Mapping[str, Window], split: str, tick_seconds: int, context_ticks: int
+) -> Window:
+    """The window ending where `split` starts from which its context ticks are taken: it
+    reaches back to the start of the preceding split, or further when `context_ticks` need it,
+    in whole ticks so that buckets align with the boundary. Raises ValueError for a
+    non-positive tick, a negative count or a count that reaches before the trace start."""
+    boundary = splits[split].start_s
+    if tick_seconds <= 0:
+        raise ValueError("tick_seconds must be positive")
+    if context_ticks < 0:
+        raise ValueError("the tick count must not be negative")
+    if context_ticks * tick_seconds > boundary:
+        raise ValueError(f"the {split} split has only {boundary // tick_seconds} earlier ticks")
+    preceding_start = min(
+        (window.start_s for window in splits.values() if window.end_s == boundary),
+        default=boundary,
+    )
+    ticks = max(context_ticks, math.ceil((boundary - preceding_start) / tick_seconds))
+    return Window(boundary - ticks * tick_seconds, boundary)
+
+
+def prepend_history(
+    series: list[ServiceSeries], history: list[ServiceSeries], context_ticks: int
+) -> list[ServiceSeries]:
+    """Each of `series`, in order, preceded by the last `context_ticks` (positive) ticks of the
+    same service in `history`, or by zeros when `history` lacks it."""
+    by_name = {item.name: item for item in history}
+    silent = np.zeros(context_ticks, dtype=np.float32)
+    absent = ServiceSeries("", silent, silent, silent)
+    return [_joined(by_name.get(item.name, absent), item, context_ticks) for item in series]
+
+
+def _joined(history: ServiceSeries, series: ServiceSeries, context_ticks: int) -> ServiceSeries:
+    def join(
+        before: npt.NDArray[np.float32], after: npt.NDArray[np.float32]
+    ) -> npt.NDArray[np.float32]:
+        return np.concatenate([before[-context_ticks:], after])
+
+    return ServiceSeries(
+        name=series.name,
+        request_rate=join(history.request_rate, series.request_rate),
+        cpu_millis=join(history.cpu_millis, series.cpu_millis),
+        memory_bytes=join(history.memory_bytes, series.memory_bytes),
+    )
 
 
 def to_series(frame: pl.DataFrame, tick_seconds: int, window: Window) -> list[ServiceSeries]:

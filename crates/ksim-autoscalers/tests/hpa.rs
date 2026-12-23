@@ -243,6 +243,7 @@ fn hpa_recommend_scale_up_limited_by_policies() {
             cpu_usage_millis: 5000.0,
             ..Default::default()
         },
+        offered_rps: 0.0,
     };
 
     let recommendation = hpa.recommend(service_id, &observation, SimTime::ZERO);
@@ -280,6 +281,7 @@ fn hpa_recommend_scale_up_continued_high_load() {
             cpu_usage_millis: 5000.0,
             ..Default::default()
         },
+        offered_rps: 0.0,
     };
     let _ = hpa.recommend(service_id, &observation, SimTime::ZERO);
 
@@ -296,6 +298,7 @@ fn hpa_recommend_scale_up_continued_high_load() {
             cpu_usage_millis: 5000.0,
             ..Default::default()
         },
+        offered_rps: 0.0,
     };
     let recommendation = hpa.recommend(service_id, &observation2, SimTime::from_secs(15));
     // Raw desired still 20
@@ -334,6 +337,7 @@ fn hpa_recommend_scale_down_stabilization_window() {
             cpu_usage_millis: 5000.0, // high load → recommendation 10
             ..Default::default()
         },
+        offered_rps: 0.0,
     };
     let rec_t0 = hpa.recommend(service_id, &observation, SimTime::ZERO);
     assert_eq!(rec_t0, Some(10));
@@ -351,6 +355,7 @@ fn hpa_recommend_scale_down_stabilization_window() {
             cpu_usage_millis: 500.0, // utilisation 0.1, ratio 0.2 → raw ceil(0.2 * 10) = 2
             ..Default::default()
         },
+        offered_rps: 0.0,
     };
     let rec_t15 = hpa.recommend(service_id, &observation_low, SimTime::from_secs(15));
     // Scale-down takes MAX of records within window, t=0 record (10) is still within window
@@ -388,6 +393,7 @@ fn hpa_recommend_clamp_to_min() {
             cpu_usage_millis: 0.0, // very low usage
             ..Default::default()
         },
+        offered_rps: 0.0,
     };
     let recommendation = hpa.recommend(service_id, &observation, SimTime::ZERO);
     // Raw desired would be 0, but clamped to min_replicas 1
@@ -420,6 +426,7 @@ fn hpa_recommend_clamp_to_max() {
             cpu_usage_millis: 250_000.0, // extremely high usage → would give 50
             ..Default::default()
         },
+        offered_rps: 0.0,
     };
     let recommendation = hpa.recommend(service_id, &observation, SimTime::ZERO);
     // Raw desired would be 50, clamped to max_replicas 10
@@ -458,6 +465,7 @@ fn hpa_recommend_replicas_single_service_with_spec() {
                 cpu_usage_millis: 1500.0,
                 ..Default::default()
             },
+            offered_rps: 0.0,
         }],
         pools: vec![],
         nodes: vec![],
@@ -491,6 +499,7 @@ fn hpa_recommend_replicas_service_without_spec() {
                 cpu_usage_millis: 1500.0,
                 ..Default::default()
             },
+            offered_rps: 0.0,
         }],
         pools: vec![],
         nodes: vec![],
@@ -537,6 +546,7 @@ fn hpa_recommend_replicas_multiple_services() {
                     cpu_usage_millis: 1500.0, // high for target 0.5
                     ..Default::default()
                 },
+                offered_rps: 0.0,
             },
             ServiceObservation {
                 desired: 5,
@@ -550,6 +560,7 @@ fn hpa_recommend_replicas_multiple_services() {
                     cpu_usage_millis: 2000.0, // normal for target 0.8
                     ..Default::default()
                 },
+                offered_rps: 0.0,
             },
         ],
         pools: vec![],
@@ -596,6 +607,7 @@ fn hpa_recommend_scale_up_disabled() {
             cpu_usage_millis: 5000.0, // high load, would normally scale up to 20
             ..Default::default()
         },
+        offered_rps: 0.0,
     };
 
     let recommendation = hpa.recommend(service_id, &observation, SimTime::ZERO);
@@ -635,6 +647,7 @@ fn hpa_recommend_scale_down_disabled_allows_scale_up() {
             cpu_usage_millis: 2500.0, // utilization 1.0, ratio 2.0 → recommend 10
             ..Default::default()
         },
+        offered_rps: 0.0,
     };
     let rec_high = hpa.recommend(service_id, &observation_high, SimTime::ZERO);
     assert_eq!(rec_high, Some(10)); // Can scale up
@@ -652,6 +665,7 @@ fn hpa_recommend_scale_down_disabled_allows_scale_up() {
             cpu_usage_millis: 500.0, // very low
             ..Default::default()
         },
+        offered_rps: 0.0,
     };
     let rec_low = hpa.recommend(service_id, &observation_low, SimTime::from_secs(15));
     // Scale-down is disabled, so should not scale down

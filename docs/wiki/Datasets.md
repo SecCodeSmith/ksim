@@ -20,7 +20,30 @@ python -m ksim.datasets scenario --trace data/alibaba2018-train.ksimtrace \
   --output scenarios/alibaba2018_train.toml
 ```
 
-Writes a benchmark scenario with one `[[services]]` entry per trace service, so real traces need no hand-written entries (`python/ksim/datasets/scenario.py`). Sizing per service: CPU requests `--requests-cpu` (default 500 m, limits twice that); `cpu_millis_per_request` is the median CPU per request over ticks with traffic (falls back to `--cpu-per-request`, default 50); initial replicas cover the P95 CPU at the HPA target (`--hpa-target`, default 0.6); `max_replicas` covers twice the peak (at least 10); memory requests are the P95 memory per initial replica rounded up to 64 MiB. One pool `default` (`--pool-cpu` 8000 m, `--pool-memory` 32768 MiB, `--max-nodes` 50, `--price` 0.3 per hour) starts with enough nodes for the initial replicas. The `[trace]` path is relative to the output file, `duration_s` defaults to the trace length (`--duration`), and the SLO is P95 latency `--slo-latency` (default 250 ms), 1% errors, 99.9% availability. `--name` overrides the scenario name (default: trace file stem). CI generates and runs a scenario for the fixture trace in `bench-smoke`.
+Writes a benchmark scenario with one `[[services]]` entry per trace service, so real traces need no hand-written entries (`python/ksim/datasets/scenario.py`). Sizing per service: CPU requests `--requests-cpu` (default 500 m, limits twice that); `cpu_millis_per_request` is the median CPU per request over ticks with traffic (falls back to `--cpu-per-request`, default 50); initial replicas cover the P95 CPU at the HPA target (`--hpa-target`, default 0.6); `max_replicas` covers twice the peak (at least 10); memory requests are the P95 memory per initial replica rounded up to 64 MiB. One pool `default` (`--pool-cpu` 8000 m, `--pool-memory` 32768 MiB, `--max-nodes` 50, `--price` 0.3 per hour) starts with enough nodes for the initial replicas. The `[trace]` path is relative to the output file, `duration_s` defaults to the trace length (`--duration`), and the SLO is P95 latency `--slo-latency` (default 250 ms), 1% errors, 99.9% availability. `--image-pull SECONDS` writes a `[latency]` table with that `image_pull_s`; without it the scenario uses the default latencies. `--name` overrides the scenario name (default: trace file stem). CI generates and runs a scenario for the fixture trace in `bench-smoke`.
+
+### Context before an episode
+
+A forecasting policy needs history before its first decision. `convert --context-ticks N` (default 0) starts the split file `N` ticks before the split boundary, and `scenario --start-s S` writes `[trace] start_s`, so the episode still begins at the boundary:
+
+```sh
+python -m ksim.datasets convert --source alibaba2018 --input DIR --split test \
+  --context-ticks 1024 --output data/alibaba2018-test.ksimtrace
+python -m ksim.datasets scenario --trace data/alibaba2018-test.ksimtrace \
+  --start-s 15360 --output scenarios/alibaba2018_test.toml   # 1024 ticks * 15 s
+```
+
+```python
+from ksim.datasets import context
+
+names, history = context("scenarios/alibaba2018_test.toml")  # float32 [services, ticks]
+```
+
+- `context` returns `request_rate` for the whole ticks before `start_s`, in the scenario's service order, and shape `(services, 0)` without a `[trace]` table. Values are raw trace values; `scale` and `compress` are not applied.
+- **No leakage:** no returned sample comes from a tick at or after `start_s`; a tick that `start_s` cuts in half is left out.
+- **The episode is unchanged:** services, their order, the ticks from the boundary on, sizing and the default `duration_s` depend only on the split, so metrics equal those of the same split converted without context.
+- The context equals the tail of the preceding split's file; with more ticks than that split has, it continues into the split before; a service without samples there gets zeros. `convert` exits with code 2 when there are fewer than `N` ticks before the split, as always for `train`.
+- With `wrap = true` and a `--duration` longer than the split, the replay wraps to the start of the file, which is the context.
 
 ### Normalisation
 

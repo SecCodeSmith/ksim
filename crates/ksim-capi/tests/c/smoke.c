@@ -3,9 +3,15 @@
 #include <stdint.h>
 #include "ksim.h"
 
+static int matches_expected_len(const char *text, size_t observation_len) {
+    char *end = NULL;
+    unsigned long expected = strtoul(text, &end, 10);
+    return end != text && *end == '\0' && expected == observation_len;
+}
+
 int main(int argc, char *argv[]) {
-    if (argc != 2) {
-        fprintf(stderr, "Usage: %s <scenario_path>\n", argv[0]);
+    if (argc != 2 && argc != 3) {
+        fprintf(stderr, "Usage: %s <scenario_path> [expected_observation_len]\n", argv[0]);
         return 1;
     }
 
@@ -35,6 +41,12 @@ int main(int argc, char *argv[]) {
     size_t observation_len = ksim_env_observation_len(env);
     if (observation_len == 0) {
         fprintf(stderr, "Invalid observation_len: 0\n");
+        ksim_env_free(env);
+        return 1;
+    }
+
+    if (argc == 3 && !matches_expected_len(argv[2], observation_len)) {
+        fprintf(stderr, "Observation length %zu does not match expected %s\n", observation_len, argv[2]);
         ksim_env_free(env);
         return 1;
     }

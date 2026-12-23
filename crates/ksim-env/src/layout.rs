@@ -5,9 +5,10 @@ use crate::error::EnvError;
 
 /// Per service slot: CPU utilisation of ready requests, memory utilisation of ready requests,
 /// `ln(1 + served_rps)`, SLO-percentile latency / SLO latency, error rate, then ready,
-/// desired, pending and outdated pods divided by the service's `max_replicas`, then a mask
-/// (1 for a real service, 0 for padding; padding slots are all zero).
-pub const SERVICE_FEATURES: usize = 10;
+/// desired, pending and outdated pods divided by the service's `max_replicas`, a mask
+/// (1 for a real service, 0 for padding; padding slots are all zero), then
+/// `ln(1 + offered_rps)`.
+pub const SERVICE_FEATURES: usize = 11;
 /// Per pool: ready, provisioning and draining nodes divided by `max_nodes`, requested CPU /
 /// allocatable CPU over the pool's existing nodes (0 without nodes), then a mask of 1.
 pub const POOL_FEATURES: usize = 5;

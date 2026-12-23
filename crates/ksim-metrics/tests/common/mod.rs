@@ -15,6 +15,7 @@ pub fn simple_observation(now: SimTime) -> Observation {
         now,
         services: vec![
             ServiceObservation {
+                offered_rps: 0.0,
                 desired: 2,
                 ready: 2,
                 pending: 0,
@@ -31,6 +32,7 @@ pub fn simple_observation(now: SimTime) -> Observation {
                 signals: ServiceSignals::default(),
             },
             ServiceObservation {
+                offered_rps: 0.0,
                 desired: 1,
                 ready: 1,
                 pending: 0,

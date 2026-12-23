@@ -74,6 +74,22 @@ fn ksim_env_observation_len_returns_nonzero_for_valid_env() {
 }
 
 #[test]
+fn ksim_env_observation_len_matches_services_pools_layout() {
+    unsafe {
+        let path = CString::new(scenario_path()).unwrap();
+        let env = ksim::env::ksim_env_new(path.as_ptr(), 3);
+        assert!(!env.is_null());
+        let len = ksim::env::ksim_env_observation_len(env.cast_const());
+        // tiny.toml declares 2 services and 1 pool: 2 * 11 + 1 * 5 + 2
+        assert_eq!(
+            len, 29,
+            "observation_len should be services * 11 + pools * 5 + 2"
+        );
+        ksim::env::ksim_env_free(env);
+    }
+}
+
+#[test]
 fn ksim_env_action_len_returns_zero_for_null() {
     unsafe {
         let len = ksim::env::ksim_env_action_len(std::ptr::null());

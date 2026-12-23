@@ -47,3 +47,18 @@ def paired_wilcoxon(candidate: Sequence[float], baseline: Sequence[float]) -> fl
     if not differences.any():
         return 1.0
     return float(stats.wilcoxon(differences, zero_method="wilcox").pvalue)
+
+
+def holm_adjust(p_values: Sequence[float]) -> list[float]:
+    """Step-down adjusted p-values controlling the family-wise error rate (Holm, 1979, "A
+    simple sequentially rejective multiple test procedure"), in input order: the i-th
+    smallest of m is multiplied by m - i + 1, made non-decreasing and capped at 1."""
+    family_size = len(p_values)
+    ascending = sorted(range(family_size), key=lambda index: p_values[index])
+    adjusted = [0.0] * family_size
+    running_maximum = 0.0
+    for rank, index in enumerate(ascending):
+        scaled = min(1.0, (family_size - rank) * p_values[index])
+        running_maximum = max(running_maximum, scaled)
+        adjusted[index] = running_maximum
+    return adjusted
