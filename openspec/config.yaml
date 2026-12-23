@@ -1,0 +1,6 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  CLAUDE.md applies to every change: a failing test first, then the implementation, and the
+  relevant docs/wiki page updated in the same commit as the code. Implementers never modify tests.
