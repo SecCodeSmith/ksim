@@ -4,7 +4,7 @@ Status: **Implemented** (Milestone 4: harness, synthetic scenarios, policies, an
 
 ## Scenario TOML
 
-Files in `scenarios/` (`synthetic_steady`, `synthetic_diurnal`, `synthetic_step`, `synthetic_flash_crowd`, and the trace-driven `alibaba2018_fixture` using `curve = { kind = "trace", service = "..." }`). Unknown fields are rejected. Durations are in seconds. A scenario needs at least one pool and one service, `tick_s > 0` and `duration_s >= tick_s`; the episode has `duration_s / tick_s` steps.
+Files in `scenarios/` (`synthetic_steady`, `synthetic_diurnal`, `synthetic_step`, `synthetic_flash_crowd`, the cold-start variants `synthetic_step_coldstart` and `synthetic_diurnal_coldstart`, and the trace-driven `alibaba2018_fixture` using `curve = { kind = "trace", service = "..." }`). Unknown fields are rejected. Durations are in seconds. A scenario needs at least one pool and one service, `tick_s > 0` and `duration_s >= tick_s`; the episode has `duration_s / tick_s` steps.
 
 | Table | Fields |
 |---|---|
@@ -13,6 +13,7 @@ Files in `scenarios/` (`synthetic_steady`, `synthetic_diurnal`, `synthetic_step`
 | `[[pools]]` | `name`, `cpu_millis`, `memory_mib`, `min_nodes`, `max_nodes`, `initial_nodes`, `price_per_hour` |
 | `[[services]]` | `name`, `requests_cpu_millis`, `requests_memory_mib`, `limits_cpu_millis`, `limits_memory_mib`, `initial_replicas`, `cpu_millis_per_request`, `memory_base_mib`, `memory_mib_per_rps` |
 | `[trace]` | `path` (relative to the scenario file), `start_s` (0), `compress` (1), `scale` (1), `interpolation` (`"step"` or `"linear"`), `wrap` (false); see [Datasets](Datasets) |
+| `[latency]` | optional, whole seconds: `image_pull_s` (0), `pod_start_min_s` (1), `pod_start_max_s` (5), `node_provisioning_min_s` (60), `node_provisioning_max_s` (180), `termination_s` (30); negative values and `min > max` are rejected |
 | `[services.curve]` | `kind` plus the fields below |
 | `[services.performance]` | `kind` plus the fields below |
 | `[services.hpa]` | `min_replicas`, `max_replicas`, `target_cpu_utilization` |
@@ -45,7 +46,20 @@ Performance kinds (per-service models, so one scenario can mix them):
 | `static-average` | fixed replicas sized for the mean CPU demand |
 | `oracle` | clairvoyant: sizes each service for the highest CPU demand in `[now, now + lookahead]` |
 
-Reference policies (`static-*`, `oracle`) only choose replicas, using `max(1, ceil(demand / (request * target)))` with the HPA target utilisation, and run together with the Cluster Autoscaler so their pods get nodes; the comparison is then about replica decisions alone. The oracle lookahead is **2 ticks + 5 s**: an action taken at `t` is applied at `t + tick`, the pod starts after its startup latency (at most 5 s by default) and is first observed at `t + 2 * tick`, so a smaller lookahead would size for demand that has already changed.
+Reference policies (`static-*`, `oracle`) only choose replicas, using `max(1, ceil(demand / (request * target)))` with the HPA target utilisation, and run together with the Cluster Autoscaler so their pods get nodes; the comparison is then about replica decisions alone. The oracle lookahead is **2 ticks + `image_pull_s` + `pod_start_max_s`** (2 ticks + 5 s by default): an action taken at `t` is applied at `t + tick`, the pod starts after its startup latency (at most `image_pull_s + pod_start_max_s`) and is first observed at `t + 2 * tick`, so a smaller lookahead would size for demand that has already changed. It does not cover node provisioning, so the oracle is not a strict upper bound when new nodes are needed.
+
+## Cold-start scenarios
+
+With the default latencies a pod starts within one tick, so knowing the future is worth little: on `synthetic_step` the `slo_compliance` gap between `oracle` and `k8s` is 0.0030. The cold-start scenarios repeat a base scenario with a longer image pull, to make forecasts measurable.
+
+| Scenario | `image_pull_s` | k8s | oracle | gap | gap / base gap |
+|---|---|---|---|---|---|
+| `synthetic_step` | 0 | 0.9946 | 0.9976 | 0.0030 | 1 |
+| `synthetic_step_coldstart` | 270 | 0.9758 | 0.9913 | 0.0155 | 5.2 |
+| `synthetic_diurnal` | 0 | 0.9987 | 0.9998 | 0.0010 | 1 |
+| `synthetic_diurnal_coldstart` | 60 | 0.9968 | 0.9988 | 0.0021 | 2.0 |
+
+Means of `slo_compliance` over seeds 0-9. `synthetic_step_coldstart` uses 270 s because its gap must be at least 5 times the base gap; 60 s gives 1.9 times and 255 s gives 4.95. A 270 s pull stands for a multi-gigabyte image on a cold node, not for a typical web service.
 
 ## Seeds and determinism
 

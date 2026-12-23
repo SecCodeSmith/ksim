@@ -16,8 +16,6 @@ use ksim_core::{
 
 use crate::scenario::Scenario;
 
-const ORACLE_STARTUP_ALLOWANCE_MILLIS: u64 = 5_000;
-
 /// Autoscaling policies the runner can evaluate. `K8s` is HPA + Cluster Autoscaler (the
 /// default stack); `K8sFull` adds the VPA, which upstream warns interferes with a CPU HPA.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -60,10 +58,10 @@ impl Policy {
     }
 
     /// Static policies size from the scenario's demand sampled every tick for `seed`; the
-    /// oracle looks ahead by two ticks plus the default pod startup maximum (5 s), because a
-    /// replica change made at `t` is scheduled at `t + tick`, runs after the startup latency and
-    /// is first observed at `t + 2 * tick`; the target
-    /// utilisation of reference policies is each service's HPA target. Reference policies only
+    /// oracle looks ahead by two ticks plus the scenario's image pull and pod startup maximum,
+    /// because a replica change made at `t` is scheduled at `t + tick`, runs after the startup
+    /// latency and is first observed at `t + 2 * tick`; node provisioning is not covered. The
+    /// target utilisation of reference policies is each service's HPA target. Reference policies only
     /// choose replicas; like `K8s`, they run with the Cluster Autoscaler so their pods get
     /// nodes, which keeps the comparison about replica decisions alone.
     #[must_use]
@@ -104,15 +102,18 @@ impl Policy {
                     scenario.workload(seed),
                     cpu_requests(scenario),
                     target_utilization(scenario),
-                    SimDuration::from_millis(
-                        2 * scenario.tick().as_millis() + ORACLE_STARTUP_ALLOWANCE_MILLIS,
-                    ),
+                    oracle_lookahead(scenario),
                     scenario.tick(),
                 )),
                 seed,
             ),
         }
     }
+}
+
+fn oracle_lookahead(scenario: &Scenario) -> SimDuration {
+    let startup = scenario.latency.max_pod_startup();
+    SimDuration::from_millis((2 * scenario.tick().as_millis()).saturating_add(startup.as_millis()))
 }
 
 fn with_cluster_autoscaler(

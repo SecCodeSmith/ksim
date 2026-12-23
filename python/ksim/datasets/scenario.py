@@ -17,6 +17,9 @@ Sizing rules, per trace series (cpu in millicores, memory in bytes, all per tick
   `duration_s` defaults to the trace length and `tick_s` is the trace tick.
 - the SLO is P95 latency `slo_latency_ms`, `max_error_rate = 0.01`,
   `availability_target = 0.999`.
+- a `[latency]` table with `image_pull_s` is written only when `options.image_pull_s` is given.
+
+Options must be positive, except `image_pull_s`, which may be 0.
 """
 
 import json
@@ -33,6 +36,7 @@ _MIB = 2**20
 _MEMORY_STEP_MIB = 64
 _MIN_MAX_REPLICAS = 10
 _SIZING_PERCENTILE = 95
+_ZERO_ALLOWED = frozenset({"image_pull_s"})
 
 
 @dataclass(frozen=True)
@@ -47,6 +51,7 @@ class ScenarioOptions:
     max_nodes: int = 50
     price_per_hour: float = 0.3
     slo_latency_ms: float = 250.0
+    image_pull_s: int | None = None
 
 
 @dataclass(frozen=True)
@@ -60,7 +65,7 @@ class _ServiceSizing:
 
 def render(trace: Path, output: Path, options: ScenarioOptions) -> str:
     """The scenario TOML text for `trace` as it will be saved at `output`; the name defaults to
-    the trace file stem. Raises ValueError for an unreadable trace or a non-positive option."""
+    the trace file stem. Raises ValueError for an unreadable trace or an out-of-range option."""
     return _render_with_service_count(trace, output, options)[0]
 
 
@@ -81,6 +86,7 @@ def _render_with_service_count(
     duration_s = options.duration_s or len(series[0].cpu_millis) * tick_s
     sections = [
         _header(options.name or trace.stem, duration_s, tick_s, options),
+        *_latency_sections(options),
         _trace_section(_relative_posix(trace, output)),
         _pool_section(sizings, options),
         *(_service_section(sizing, options) for sizing in sizings),
@@ -91,7 +97,12 @@ def _render_with_service_count(
 def _validate(options: ScenarioOptions) -> None:
     for field in fields(options):
         value = getattr(options, field.name)
-        if field.name != "name" and value is not None and value <= 0:
+        if field.name == "name" or value is None:
+            continue
+        if field.name in _ZERO_ALLOWED:
+            if value < 0:
+                raise ValueError(f"{field.name} must not be negative, got {value}")
+        elif value <= 0:
             raise ValueError(f"{field.name} must be positive, got {value}")
 
 
@@ -152,6 +163,12 @@ def _header(name: str, duration_s: int, tick_s: int, options: ScenarioOptions) -
         "max_error_rate = 0.01\n"
         "availability_target = 0.999\n"
     )
+
+
+def _latency_sections(options: ScenarioOptions) -> list[str]:
+    if options.image_pull_s is None:
+        return []
+    return [f"[latency]\nimage_pull_s = {options.image_pull_s}\n"]
 
 
 def _trace_section(path: str) -> str:

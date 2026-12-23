@@ -2,6 +2,7 @@ use ksim_core::{
     cluster::{NodePoolSpec, ServiceSpec},
     engine::{Simulation, SimulationBuilder},
     ids::ServiceId,
+    lifecycle::DefaultLatencies,
     performance::PerformanceModel,
     resources::{MIB, Resources},
     time::{SimDuration, SimTime},
@@ -13,7 +14,7 @@ use ksim_workload::synthetic::{
     Constant, CurveWorkload, DemandCurve, DemandProfile, FlashCrowd, Ramp, Sinusoid, Step,
 };
 use ksim_workload::trace::{Interpolation, TraceError, TraceFile, TraceOptions, TraceWorkload};
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, de::Error as _};
 use std::{path::Path, sync::Arc};
 
 #[derive(Debug, thiserror::Error)]
@@ -166,6 +167,77 @@ impl TraceScenario {
     }
 }
 
+/// The `[latency]` table, mirroring `ksim_core::lifecycle::DefaultLatencies` in whole seconds.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LatencyScenario {
+    #[serde(deserialize_with = "latency_seconds")]
+    pub image_pull_s: u64,
+    #[serde(deserialize_with = "latency_seconds")]
+    pub pod_start_min_s: u64,
+    #[serde(deserialize_with = "latency_seconds")]
+    pub pod_start_max_s: u64,
+    #[serde(deserialize_with = "latency_seconds")]
+    pub node_provisioning_min_s: u64,
+    #[serde(deserialize_with = "latency_seconds")]
+    pub node_provisioning_max_s: u64,
+    #[serde(deserialize_with = "latency_seconds")]
+    pub termination_s: u64,
+}
+
+impl Default for LatencyScenario {
+    fn default() -> Self {
+        let defaults = DefaultLatencies::default();
+        let seconds = |duration: SimDuration| duration.as_millis() / 1000;
+        Self {
+            image_pull_s: seconds(defaults.image_pull),
+            pod_start_min_s: seconds(defaults.pod_start_min),
+            pod_start_max_s: seconds(defaults.pod_start_max),
+            node_provisioning_min_s: seconds(defaults.node_provisioning_min),
+            node_provisioning_max_s: seconds(defaults.node_provisioning_max),
+            termination_s: seconds(defaults.termination),
+        }
+    }
+}
+
+fn latency_seconds<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Error> {
+    let seconds = i64::deserialize(deserializer)?;
+    u64::try_from(seconds)
+        .map_err(|_| D::Error::custom(format!("latency: negative value {seconds} is not allowed")))
+}
+
+impl LatencyScenario {
+    /// Longest time from a pod being bound to it running.
+    #[must_use]
+    pub fn max_pod_startup(&self) -> SimDuration {
+        SimDuration::from_secs(self.image_pull_s.saturating_add(self.pod_start_max_s))
+    }
+
+    fn validate(&self) -> Result<(), ScenarioError> {
+        require(
+            self.pod_start_min_s <= self.pod_start_max_s,
+            "latency",
+            "pod_start_min_s exceeds pod_start_max_s",
+        )?;
+        require(
+            self.node_provisioning_min_s <= self.node_provisioning_max_s,
+            "latency",
+            "node_provisioning_min_s exceeds node_provisioning_max_s",
+        )
+    }
+
+    fn model(&self) -> DefaultLatencies {
+        DefaultLatencies {
+            image_pull: SimDuration::from_secs(self.image_pull_s),
+            pod_start_min: SimDuration::from_secs(self.pod_start_min_s),
+            pod_start_max: SimDuration::from_secs(self.pod_start_max_s),
+            node_provisioning_min: SimDuration::from_secs(self.node_provisioning_min_s),
+            node_provisioning_max: SimDuration::from_secs(self.node_provisioning_max_s),
+            termination: SimDuration::from_secs(self.termination_s),
+        }
+    }
+}
+
 /// A benchmark scenario file. Durations are seconds; the workload seed of noisy curves is the
 /// episode seed so every seed is a different but reproducible realisation.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -175,6 +247,8 @@ pub struct Scenario {
     pub duration_s: u64,
     pub tick_s: u64,
     pub slo: Slo,
+    #[serde(default)]
+    pub latency: LatencyScenario,
     pub pools: Vec<PoolScenario>,
     pub services: Vec<ServiceScenario>,
     #[serde(default)]
@@ -195,6 +269,8 @@ impl Scenario {
     ///   `base_latency_ms` positive;
     /// - HPA: `0 < target_cpu_utilization <= 1`, `1 <= min_replicas <= max_replicas`;
     /// - SLO: `latency_ms > 0`, `0 <= max_error_rate < 1`, `0 < availability_target < 1`;
+    /// - latency: no negative values, `pod_start_min_s <= pod_start_max_s`,
+    ///   `node_provisioning_min_s <= node_provisioning_max_s`;
     /// - trace: services use `kind = "trace"` curves if and only if a `[trace]` table exists,
     ///   every named service exists in the file, `compress` and `scale` are positive; the file
     ///   is read and validated here, so a missing or corrupt file is reported immediately.
@@ -241,6 +317,7 @@ impl Scenario {
     fn validate(&self) -> Result<(), ScenarioError> {
         self.validate_shape()?;
         validate_slo(&self.slo)?;
+        self.latency.validate()?;
         self.pools.iter().try_for_each(PoolScenario::validate)?;
         self.services
             .iter()
@@ -332,6 +409,7 @@ impl Scenario {
     pub fn build_simulation(&self, seed: u64) -> Result<Simulation, ScenarioError> {
         let builder = SimulationBuilder::new(seed)
             .tick(self.tick())
+            .latencies(Box::new(self.latency.model()))
             .workload(self.workload(seed));
         let builder = self
             .pools

@@ -6,8 +6,8 @@ Unit flags map to `sources.Units`: `--memory-bytes-per-unit`, `--cpu-millis-per-
 `--cpu-millis-per-unit`, `--container-cpu-millis`, `--container-memory-bytes`; a flag the
 source does not support returns 2. Sizing flags map to `scenario.ScenarioOptions`: `--name`,
 `--duration`, `--requests-cpu`, `--cpu-per-request`, `--hpa-target`, `--pool-cpu`,
-`--pool-memory`, `--max-nodes`, `--price`, `--slo-latency`. `scenario` prints the service
-count and output path; returns 2 for a missing or invalid trace.
+`--pool-memory`, `--max-nodes`, `--price`, `--slo-latency`, `--image-pull`. `scenario` prints
+the service count and output path; returns 2 for a missing or invalid trace or option.
 
 Input files per source, found by name inside DIR: alibaba2018 `container_meta.csv` and
 `container_usage.csv`; alibaba2021 `MSResource*.csv` and `MSRTQps*.csv`; azure2019 the
@@ -63,6 +63,7 @@ def _add_sizing_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--max-nodes", type=int)
     parser.add_argument("--price", type=float, dest="price_per_hour")
     parser.add_argument("--slo-latency", type=float, dest="slo_latency_ms")
+    parser.add_argument("--image-pull", type=int, dest="image_pull_s")
 
 
 def _units(args: argparse.Namespace) -> Units:
