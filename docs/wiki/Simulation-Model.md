@@ -35,6 +35,7 @@ Counts are the current API-server view; `signals` are the lagged scrape.
 | `unschedulable` | pods the scheduler could not place |
 | `requests` | current per-pod requests of the service |
 | `signals` | CPU, memory, served RPS, p50/p95/p99 latency, error rate, throttled fraction, `oom` |
+| `offered_rps` | requests/s the workload asked for, before rejections and timeouts; lagged like `signals` |
 | pool `ready`, `provisioning` | nodes in each phase |
 
 ## Scheduler

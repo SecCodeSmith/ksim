@@ -52,8 +52,8 @@ pub struct PodPlacement {
     pub requests: Resources,
 }
 
-/// Counts are current (API server view); `signals` come from the metrics pipeline and lag
-/// by `ScrapeConfig::lag_scrapes` scrapes.
+/// Counts are current (API server view); `signals` and `offered_rps` come from the metrics
+/// pipeline and lag by `ScrapeConfig::lag_scrapes` scrapes.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Observation {
     pub now: SimTime,

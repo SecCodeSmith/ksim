@@ -20,7 +20,7 @@ Options (`EnvConfig` in Rust, `ksim.gym.EnvOptions` or keyword arguments of `mak
 
 ## Observation
 
-A flat `Box(-1, 10, (observation_len,), float32)`: `service_slots * 10` service features, then `pools * 5` pool features, then 2 time features. Every feature is clipped to `[-1, 10]` (only the time features can be negative) and NaN becomes 0.
+A flat `Box(-1, 10, (observation_len,), float32)`: `service_slots * 11` service features, then `pools * 5` pool features, then 2 time features. Every feature is clipped to `[-1, 10]` (only the time features can be negative) and NaN becomes 0.
 
 Per service, in order:
 
@@ -34,6 +34,9 @@ Per service, in order:
 8. pending pods / `max_replicas`
 9. outdated pods / `max_replicas`
 10. mask: 1 for a real service
+11. `ln(1 + offered_rps)`: demand before rejections and timeouts
+
+Offered load has the same one-scrape lag as served load and equals it while the service keeps up. When there are too few pods, served load understates demand, so forecasting models should use feature 11. A real cluster has it from ingress or load-balancer metrics. Feature 11 was added after `v0.1.0-dev.20261031`; policy networks saved for the older 10-feature layout no longer load.
 
 Utilisations with no ready pods are 0. Slots beyond the scenario's services (`service_slots`) are all zero, including the mask, so one policy network can serve scenarios with different service counts.
 

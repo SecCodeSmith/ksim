@@ -2,13 +2,20 @@ use std::collections::VecDeque;
 
 use crate::{observation::ScrapeConfig, performance::ServiceSignals, time::SimTime};
 
+/// What one scrape records about a service, so both values share the same lag.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct ServiceSample {
+    pub(crate) signals: ServiceSignals,
+    pub(crate) offered_rps: f64,
+}
+
 /// Metrics pipeline: snapshots are taken on the scrape grid and consumers read the snapshot
 /// `lag_scrapes` scrapes behind the newest one.
 #[derive(Debug)]
 pub(crate) struct MetricsPipeline {
     config: ScrapeConfig,
-    history: VecDeque<Vec<ServiceSignals>>,
-    published: Vec<ServiceSignals>,
+    history: VecDeque<Vec<ServiceSample>>,
+    published: Vec<ServiceSample>,
 }
 
 impl MetricsPipeline {
@@ -16,11 +23,11 @@ impl MetricsPipeline {
         Self {
             config,
             history: VecDeque::new(),
-            published: vec![ServiceSignals::default(); services],
+            published: vec![ServiceSample::default(); services],
         }
     }
 
-    pub(crate) fn scrape(&mut self, now: SimTime, signals: &[ServiceSignals]) {
+    pub(crate) fn scrape(&mut self, now: SimTime, samples: &[ServiceSample]) {
         if !self.is_scrape_time(now) {
             return;
         }
@@ -31,7 +38,7 @@ impl MetricsPipeline {
             Vec::new()
         };
         snapshot.clear();
-        snapshot.extend_from_slice(signals);
+        snapshot.extend_from_slice(samples);
         self.history.push_back(snapshot);
         while self.history.len() > retained {
             self.history.pop_front();
@@ -41,7 +48,7 @@ impl MetricsPipeline {
         }
     }
 
-    pub(crate) fn published(&self) -> &[ServiceSignals] {
+    pub(crate) fn published(&self) -> &[ServiceSample] {
         &self.published
     }
 
