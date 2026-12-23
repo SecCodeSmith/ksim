@@ -1,3 +1,8 @@
+#![allow(
+    clippy::float_cmp,
+    reason = "values are copied or computed identically, so equality is exact"
+)]
+
 mod common;
 
 use approx::{assert_abs_diff_eq, assert_relative_eq};
