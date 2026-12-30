@@ -19,7 +19,7 @@ WORKDIR /src
 COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/src/target,sharing=locked \
-    uv tool run --from "maturin>=1.15.0,<2" maturin build --release --locked \
+    uv tool run --from "maturin>=1.17.1,<2" maturin build --release --locked \
         --interpreter "$(uv python find 3.13)" --out /wheels
 
 FROM gcr.io/distroless/static-debian13:nonroot AS runtime
