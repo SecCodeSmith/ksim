@@ -80,23 +80,23 @@ Dependabot/Renovate for Cargo, uv, GitHub Actions and base images.
 | Toolchain | Rust stable | 1.98.1 | pinned in `rust-toolchain.toml`, edition 2024 |
 | Python bindings | `pyo3` | 0.29.2 | Rust↔Python, abi3 wheels |
 | NumPy zero-copy | `numpy` (crate) | 0.29.0 | matches pyo3 0.29 |
-| Build wheels | `maturin` | 1.15.0 | PyO3 packaging |
+| Build wheels | `maturin` | 1.17.1 | PyO3 packaging |
 | Parallel vector env | `rayon` | 1.12.0 | data-parallel stepping |
 | Trace IO | `memmap2` | 0.9.11 | zero-copy mmap of `.ksimtrace` |
 | RNG | `rand` / `rand_chacha` | 0.10.3 / 0.10.0 | reproducible seeded streams |
-| Config | `serde` / `toml` / `serde_json` | 1.0.229 / 1.1.6 / 1.0.151 | scenario files, reports |
+| Config | `serde` / `toml` / `serde_json` | 1.0.230 / 1.1.6 / 1.0.157 | scenario files, reports |
 | CLI | `clap` | 4.6.7 | `ksim-bench` |
 | Errors | `thiserror` (libs) / `anyhow` (bins) | 2.0.21 / 1.0.104 | typed errors in libraries |
 | Stats in Rust | `statrs` | 0.19.1 | distributions for latencies/queueing |
 | Logging | `tracing` | 0.1.44 | structured, zero-cost when off |
 | C ABI | `cbindgen` | 0.29.4 | generate `ksim.h` |
 | Testing | `proptest` 1.11.0, `insta` 1.48.0, `criterion` 0.8.2 | | property tests, snapshot reports, benchmarks |
-| Preprocessing | `polars` (Py) / `pyarrow` | 1.44.2 / 25.0.1 | fast out-of-core trace normalization (Arrow IPC intermediate) |
+| Preprocessing | `polars` (Py) / `pyarrow` | 2.2.0 / 27.0.0 | fast out-of-core trace normalization (Arrow IPC intermediate) |
 | RL API | `gymnasium` / `pettingzoo` | 1.3.0 / 1.27.0 | single- and multi-agent envs |
-| Example training | `stable-baselines3` / `sb3-contrib` / `torch` | 2.9.0 / 2.9.0 / 2.14.0 | PPO/RecurrentPPO example only (optional extra) |
-| Analysis | `numpy` 2.5.3, `scipy` 1.18.1, `matplotlib` 3.11.2 | | bootstrap CI, Wilcoxon, plots |
-| Borg 2019 access | `google-cloud-bigquery` | 3.45.2 | optional extra |
-| Py quality | `pytest` 9.1.1, `hypothesis` 6.168.3, `ruff` 0.16.9, `mypy` 2.3.1 | | TDD + lint + types |
+| Example training | `stable-baselines3` / `sb3-contrib` / `torch` | 2.9.2 / 2.9.2 / 2.16.0 | PPO/RecurrentPPO example only (optional extra) |
+| Analysis | `numpy` 2.5.5, `scipy` 1.18.1 | | bootstrap CI, Wilcoxon |
+| Borg 2019 access | `google-cloud-bigquery` | 3.47.2 | optional extra |
+| Py quality | `pytest` 9.2.0, `hypothesis` 6.179.0, `ruff` 0.17.8, `mypy` 2.5.0 | | TDD + lint + types |
 
 Deliberately *not* used: Rust `polars`/`arrow` in the simulator hot path (heavy compile/RAM; the custom mmap format is smaller and faster), Python in the step loop. Upstream Kubernetes / kubernetes-autoscaler reference versions for HPA/VPA/CA parity are pinned to the newest stable release tag at implementation time and recorded in the wiki.
 
